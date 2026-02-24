@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block title %}Admin: {{ user.username }} — Micro Data Analyst{% endblock %}
+
+{% block extra_head %}
+<style>
+  .profile-card {
+    background: linear-gradient(135deg, rgba(239,68,68,0.06), rgba(99,102,241,0.06));
+    border: 1px solid var(--border); border-radius: 14px; padding: 1.8rem 2rem;
+    display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 2rem;
+  }
+  .profile-avatar {
+    width: 64px; height: 64px; border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent), #6366f1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem; font-weight: 700; color: #0b0f1a; flex-shrink: 0;
+  }
+  .profile-meta h2 { font-size: 1.3rem; font-weight: 700; margin: 0; }
+  .profile-meta p  { font-size: 0.85rem; color: #6b7280; margin: 0.2rem 0 0; }
+  .admin-pill { font-size:0.68rem;font-weight:700;padding:0.15rem 0.5rem;border-radius:20px;background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.3); }
+  .user-stat { text-align:center; }
+  .user-stat .val { font-size:1.4rem;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--accent); }
+  .user-stat .label { font-size:0.72rem;color:#6b7280;text-transform:uppercase;letter-spacing:0.07em; }
+
+  .danger-btn{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);color:#f87171;border-radius:6px;padding:0.25rem 0.6rem;font-size:0.78rem;font-weight:600;cursor:pointer;transition:all 0.2s;}
+  .danger-btn:hover{background:rgba(239,68,68,0.18);}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Back -->
+<div class="mb-3">
+  <a href="{{ url_for('admin_panel') }}" style="color:#6b7280;font-size:0.82rem;text-decoration:none">
+    <i class="bi bi-arrow-left me-1"></i>Back to Admin Panel
+  </a>
+</div>
+
+<!-- Profile Card -->
+<div class="profile-card">
+  <div class="profile-avatar">{{ user.username[0].upper() }}</div>
+  <div class="profile-meta" style="flex:1">
+    <h2>
+      {{ user.username }}
+      {% if user.is_admin %}<span class="admin-pill ms-2"><i class="bi bi-shield-fill me-1"></i>Admin</span>{% endif %}
+    </h2>
+    <p>{{ user.email }} &mdash; Joined {{ user.created_at.strftime('%B %d, %Y') }}</p>
+  </div>
+  <div class="d-flex gap-4 flex-wrap">
+    <div class="user-stat"><div class="val">{{ user.dataset_count }}</div><div class="label">Datasets</div></div>
+    <div class="user-stat"><div class="val">{{ "{:,}".format(user.total_rows) }}</div><div class="label">Rows</div></div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if user.id != current_user.id %}
+    <form method="POST" action="{{ url_for('admin_toggle_admin', user_id=user.id) }}">
+      <button class="btn btn-sm px-3" style="background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.3);color:#818cf8;font-weight:600">
+        <i class="bi bi-shield me-1"></i>{{ 'Revoke Admin' if user.is_admin else 'Grant Admin' }}
+      </button>
+    </form>
+    <form method="POST" action="{{ url_for('admin_delete_user', user_id=user.id) }}"
+          onsubmit="return confirm('Permanently delete user \'{{ user.username }}\' and ALL {{ user.dataset_count }} datasets? This cannot be undone.')">
+      <button class="btn btn-sm btn-outline-danger px-3">
+        <i class="bi bi-person-x me-1"></i>Delete User
+      </button>
+    </form>
+    {% else %}
+    <span style="font-size:0.82rem;color:#6b7280;align-self:center">(your account)</span>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Datasets -->
+<div class="card">
+  <div class="card-header d-flex justify-content-between">
+    <span><i class="bi bi-database me-2"></i>{{ user.username }}'s Datasets</span>
+    <span style="font-size:0.78rem;color:#6b7280;font-weight:400">{{ pagination.total }} total</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Dataset Name</th>
+            <th>Source</th>
+            <th>Rows</th>
+            <th>Columns</th>
+            <th>Saved</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ds in datasets %}
+          <tr>
+            <td>
+              <span style="font-weight:500"><i class="bi bi-database me-2" style="color:var(--accent)"></i>{{ ds.name }}</span>
+              {% if ds.description %}
+                <div style="font-size:0.75rem;color:#6b7280;margin-top:2px">{{ ds.description[:70] }}{% if ds.description|length > 70 %}…{% endif %}</div>
+              {% endif %}
+            </td>
+            <td><span class="badge-source badge-{{ ds.source_type }}">{{ 'Upload' if ds.source_type=='upload' else 'Manual' }}</span></td>
+            <td class="font-mono">{{ ds.row_count }}</td>
+            <td class="font-mono">{{ ds.column_count }}</td>
+            <td style="font-size:0.8rem;color:#6b7280">{{ ds.created_at.strftime('%b %d, %Y') }}</td>
+            <td>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('download_dataset', dataset_id=ds.id, fmt='csv') }}"
+                   class="btn btn-sm py-0 px-2 btn-outline-secondary" title="Download CSV">
+                  <i class="bi bi-download"></i>
+                </a>
+                <form method="POST" action="{{ url_for('admin_delete_dataset', dataset_id=ds.id) }}"
+                      onsubmit="return confirm('Delete dataset \'{{ ds.name }}\'?')">
+                  <button class="danger-btn" title="Delete dataset"><i class="bi bi-trash"></i></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+
+          {% if not datasets %}
+          <tr><td colspan="6" class="text-center py-4" style="color:#6b7280">This user has no saved datasets.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if pagination.pages > 1 %}
+  <div class="card-footer d-flex justify-content-center" style="background:rgba(255,255,255,0.02);border-top:1px solid var(--border)">
+    <nav><ul class="pagination pagination-sm mb-0" style="gap:4px">
+      <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('admin_user_detail', user_id=user.id, page=pagination.prev_num) }}" style="background:#111827;border-color:var(--border);color:#9ca3af"><i class="bi bi-chevron-left"></i></a>
+      </li>
+      {% for p in pagination.iter_pages(left_edge=1,right_edge=1,left_current=2,right_current=2) %}
+        {% if p %}
+          <li class="page-item {% if p==pagination.page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('admin_user_detail', user_id=user.id, page=p) }}"
+               style="background:{% if p==pagination.page %}var(--accent){% else %}#111827{% endif %};border-color:var(--border);color:{% if p==pagination.page %}#0b0f1a{% else %}#9ca3af{% endif %}">{{ p }}</a>
+          </li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link" style="background:#111827;border-color:var(--border);color:#4b5563">…</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('admin_user_detail', user_id=user.id, page=pagination.next_num) }}" style="background:#111827;border-color:var(--border);color:#9ca3af"><i class="bi bi-chevron-right"></i></a>
+      </li>
+    </ul></nav>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

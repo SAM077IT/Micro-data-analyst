@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}{{ ds.name }} — Micro Data Analyst{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  .chart-type-btn{background:#111827;border:1px solid var(--border);color:#9ca3af;border-radius:8px;padding:0.45rem 1rem;font-size:0.82rem;font-weight:600;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:6px;}
+  .chart-type-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .chart-type-btn.active{background:var(--accent-dim);border-color:var(--accent);color:var(--accent);}
+  .chart-wrapper{position:relative;background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:1.5rem;min-height:380px;}
+  #chartCanvas{max-height:360px;}
+  .col-selector{max-height:220px;overflow-y:auto;scrollbar-width:thin;}
+  .col-check{display:flex;align-items:center;gap:0.5rem;padding:0.3rem 0;font-size:0.83rem;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;}
+  .col-check input{accent-color:var(--accent);}
+  .col-check .col-type{font-size:0.68rem;font-family:'JetBrains Mono',monospace;color:#4b5563;margin-left:auto;}
+  .export-btn{background:rgba(0,212,170,0.08);border:1px solid rgba(0,212,170,0.25);color:var(--accent);border-radius:8px;padding:0.35rem 0.9rem;font-size:0.8rem;font-weight:600;cursor:pointer;transition:all 0.2s;display:inline-flex;align-items:center;gap:5px;}
+  .export-btn:hover{background:rgba(0,212,170,0.18);}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-3">
+  <div>
+    <div class="mb-1"><a href="{{ url_for('dashboard') }}" style="color:#6b7280;font-size:0.82rem;text-decoration:none"><i class="bi bi-arrow-left me-1"></i>Dashboard</a></div>
+    <h1><i class="bi bi-database me-2" style="color:var(--accent)"></i>{{ ds.name }}</h1>
+    <p>
+      <span class="badge-source badge-{{ ds.source_type }}">{{ 'Upload' if ds.source_type == 'upload' else 'Manual' }}</span>
+      &nbsp;
+      <span style="font-size:0.82rem;color:#6b7280">
+        <span class="font-mono">{{ total_rows }}</span> rows &middot;
+        <span class="font-mono">{{ total_cols }}</span> columns &middot;
+        Saved {{ ds.created_at.strftime('%b %d, %Y') }}
+      </span>
+    </p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <button class="export-btn" id="export-png"><i class="bi bi-image"></i>Export PNG</button>
+    <a href="{{ url_for('download_dataset', dataset_id=ds.id, fmt='csv') }}" class="btn btn-sm btn-outline-accent px-3">
+      <i class="bi bi-filetype-csv me-1"></i>CSV
+    </a>
+    <a href="{{ url_for('download_dataset', dataset_id=ds.id, fmt='excel') }}" class="btn btn-sm btn-outline-accent px-3">
+      <i class="bi bi-file-earmark-excel me-1"></i>Excel
+    </a>
+    <form method="POST" action="{{ url_for('delete_dataset', dataset_id=ds.id) }}" onsubmit="return confirm('Delete this dataset?')">
+      <button class="btn btn-sm btn-outline-danger px-3"><i class="bi bi-trash me-1"></i>Delete</button>
+    </form>
+  </div>
+</div>
+
+{% if ds.description %}
+<div class="alert mb-4" style="background:rgba(0,212,170,0.06);border-color:rgba(0,212,170,0.2);color:#9ca3af;font-size:0.85rem">
+  <i class="bi bi-info-circle me-2" style="color:var(--accent)"></i>{{ ds.description }}
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-3">
+    <div class="card mb-3">
+      <div class="card-header">Chart Type</div>
+      <div class="card-body d-flex flex-wrap gap-2">
+        <button class="chart-type-btn active" data-type="bar"><i class="bi bi-bar-chart-fill"></i>Bar</button>
+        <button class="chart-type-btn" data-type="line"><i class="bi bi-graph-up"></i>Line</button>
+        <button class="chart-type-btn" data-type="pie"><i class="bi bi-pie-chart-fill"></i>Pie</button>
+        <button class="chart-type-btn" data-type="doughnut"><i class="bi bi-circle-half"></i>Donut</button>
+        <button class="chart-type-btn" data-type="radar"><i class="bi bi-hexagon"></i>Radar</button>
+        <button class="chart-type-btn" data-type="polarArea"><i class="bi bi-bullseye"></i>Polar</button>
+      </div>
+    </div>
+    <div class="card mb-3">
+      <div class="card-header">Label Column</div>
+      <div class="card-body"><select id="label-col" class="form-select form-select-sm"></select></div>
+    </div>
+    <div class="card">
+      <div class="card-header">Data Columns</div>
+      <div class="card-body py-2 col-selector" id="col-selector"></div>
+    </div>
+  </div>
+
+  <div class="col-lg-9">
+    <div class="chart-wrapper mb-4"><canvas id="chartCanvas"></canvas></div>
+    <div class="card">
+      <div class="card-header d-flex justify-content-between">
+        <span><i class="bi bi-table me-2"></i>Data Table</span>
+        <small style="color:#6b7280;font-weight:400">First 50 rows</small>
+      </div>
+      <div class="card-body p-0" style="max-height:380px;overflow-y:auto;">{{ table_html | safe }}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  window.__CHART_DATA__ = {{ chart_data | safe }};
+  const RAW=window.__CHART_DATA__;
+  const PALETTE=['rgba(0,212,170,0.8)','rgba(99,102,241,0.8)','rgba(251,146,60,0.8)','rgba(236,72,153,0.8)','rgba(34,211,238,0.8)','rgba(251,191,36,0.8)','rgba(167,243,208,0.8)','rgba(196,181,253,0.8)'];
+  let chart=null,currentType='bar';
+  const labelSel=document.getElementById('label-col');
+  RAW.columns.forEach(col=>{const o=document.createElement('option');o.value=o.textContent=col;labelSel.appendChild(o);});
+  const colBox=document.getElementById('col-selector');
+  RAW.columns.forEach(col=>{const isNum=RAW.numeric_cols.includes(col);const lbl=document.createElement('label');lbl.className='col-check';lbl.innerHTML=`<input type="checkbox" value="${col}" ${isNum?'checked':''} class="data-col-cb"><span>${col}</span><span class="col-type">${isNum?'num':'str'}</span>`;colBox.appendChild(lbl);});
+
+  function buildChart(){
+    const labelCol=labelSel.value;
+    const dataCols=[...document.querySelectorAll('.data-col-cb:checked')].map(cb=>cb.value).filter(c=>c!==labelCol&&RAW.numeric_cols.includes(c));
+    const labelIdx=RAW.columns.indexOf(labelCol);
+    const labels=RAW.rows.map(r=>r[labelIdx]);
+    const isPie=['pie','doughnut','polarArea'].includes(currentType);
+    let datasets;
+    if(isPie){const col=dataCols[0]||RAW.numeric_cols[0];const idx=RAW.columns.indexOf(col);datasets=[{label:col,data:RAW.rows.map(r=>parseFloat(r[idx])||0),backgroundColor:PALETTE,borderColor:'rgba(255,255,255,0.06)',borderWidth:2}];}
+    else{datasets=dataCols.map((col,i)=>{const idx=RAW.columns.indexOf(col);return{label:col,data:RAW.rows.map(r=>parseFloat(r[idx])||0),backgroundColor:PALETTE[i%PALETTE.length],borderColor:PALETTE[i%PALETTE.length].replace('0.8','1'),borderWidth:currentType==='line'?2:0,fill:false,tension:0.4,pointRadius:currentType==='line'?4:undefined,pointHoverRadius:6};});}
+    if(chart)chart.destroy();
+    chart=new Chart(document.getElementById('chartCanvas'),{type:currentType,data:{labels,datasets},options:{responsive:true,animation:{duration:400},plugins:{legend:{labels:{color:'#9ca3af',font:{family:'Space Grotesk',size:12},padding:16}},tooltip:{backgroundColor:'#111827',borderColor:'rgba(0,212,170,0.3)',borderWidth:1,titleColor:'#e2e8f0',bodyColor:'#9ca3af',padding:10}},scales:isPie||currentType==='radar'?{}:{x:{ticks:{color:'#6b7280',font:{size:11}},grid:{color:'rgba(255,255,255,0.04)'}},y:{ticks:{color:'#6b7280',font:{size:11}},grid:{color:'rgba(255,255,255,0.06)'},beginAtZero:true}}}});
+  }
+
+  document.querySelectorAll('.chart-type-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.chart-type-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');currentType=btn.dataset.type;buildChart();});});
+  labelSel.addEventListener('change',buildChart);
+  colBox.addEventListener('change',buildChart);
+
+  document.getElementById('export-png').addEventListener('click',()=>{
+    if(!chart)return;
+    const orig=chart.canvas,tmp=document.createElement('canvas');
+    tmp.width=orig.width;tmp.height=orig.height;
+    const ctx=tmp.getContext('2d');ctx.fillStyle='#111827';ctx.fillRect(0,0,tmp.width,tmp.height);ctx.drawImage(orig,0,0);
+    const a=document.createElement('a');a.href=tmp.toDataURL('image/png');a.download='{{ ds.name|replace(" ","_") }}.png';a.click();
+  });
+
+  buildChart();
+</script>
+{% endblock %}

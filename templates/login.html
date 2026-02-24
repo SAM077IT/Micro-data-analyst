@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Login — Micro Data Analyst{% endblock %}
+
+{% block extra_head %}
+<style>
+  .auth-wrap {
+    min-height: 85vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .auth-card {
+    width: 100%; max-width: 420px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 2.5rem 2.2rem;
+  }
+  .auth-logo { font-size: 2rem; color: var(--accent); margin-bottom: 0.5rem; }
+  .auth-card h2 { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.3rem; }
+  .auth-card .sub { font-size: 0.85rem; color: #6b7280; margin-bottom: 2rem; }
+  .input-group-text { background: #0f172a; border-color: var(--border); color: #6b7280; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo"><i class="bi bi-bar-chart-steps"></i></div>
+    <h2>Welcome back</h2>
+    <p class="sub">Sign in to your dashboard.</p>
+
+    <form method="POST" novalidate>
+      <div class="mb-3">
+        <label class="form-label">Username or Email</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-person"></i></span>
+          <input type="text" name="identifier" class="form-control" placeholder="username or email" required autocomplete="username">
+        </div>
+      </div>
+      <div class="mb-4">
+        <label class="form-label">Password</label>
+        <div class="input-group">
+          <span class="input-group-text"><i class="bi bi-lock"></i></span>
+          <input type="password" name="password" class="form-control" placeholder="Your password" required autocomplete="current-password">
+        </div>
+      </div>
+      <div class="mb-3 d-flex align-items-center">
+        <input class="form-check-input me-2" type="checkbox" name="remember" id="remember">
+        <label class="form-check-label" for="remember" style="font-size:0.85rem;color:#9ca3af">Remember me</label>
+      </div>
+      <button type="submit" class="btn btn-accent w-100 py-2">Sign In</button>
+    </form>
+    <div class="mt-3 text-center" style="font-size:0.85rem;color:#6b7280">
+      Don't have an account? <a href="{{ url_for('register') }}" style="color:var(--accent)">Register</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

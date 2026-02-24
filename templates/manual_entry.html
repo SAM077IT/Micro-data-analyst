@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}Manual Entry — Micro Data Analyst{% endblock %}
+
+{% block extra_head %}
+<style>
+  textarea.form-control { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; line-height: 1.6; }
+  .example-pill {
+    display: inline-block;
+    background: rgba(0,212,170,0.08);
+    border: 1px solid rgba(0,212,170,0.2);
+    border-radius: 6px;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.75rem;
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+    cursor: pointer;
+    margin: 2px;
+    transition: background 0.15s;
+  }
+  .example-pill:hover { background: rgba(0,212,170,0.16); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="page-header">
+      <h1><i class="bi bi-pencil-square me-2" style="color:var(--accent)"></i>Manual Data Entry</h1>
+      <p>Paste or type your data as CSV format — first row should be headers.</p>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Quick Examples</span>
+        <small style="color:#6b7280">Click to load</small>
+      </div>
+      <div class="card-body py-2">
+        <span class="example-pill" data-example="sales">Sales Data</span>
+        <span class="example-pill" data-example="students">Student Grades</span>
+        <span class="example-pill" data-example="traffic">Website Traffic</span>
+      </div>
+    </div>
+
+    <form method="POST">
+      <div class="card mb-4">
+        <div class="card-header">Dataset Info</div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label">Dataset Name</label>
+            <input type="text" name="dataset_name" class="form-control" placeholder="e.g. Monthly Expenses" required>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between">
+          <span>CSV Data</span>
+          <small style="color:#6b7280;font-weight:400">First row = column headers</small>
+        </div>
+        <div class="card-body">
+          <textarea name="csv_data" id="csv-data" class="form-control" rows="14"
+            placeholder="month,revenue,expenses,profit&#10;Jan,12000,8000,4000&#10;Feb,15000,9000,6000&#10;Mar,18000,10000,8000" required></textarea>
+          <div class="mt-2 d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="clear-btn">
+              <i class="bi bi-trash me-1"></i>Clear
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-3">
+        <button type="submit" class="btn btn-accent px-5">
+          <i class="bi bi-eye me-2"></i>Preview &amp; Visualize
+        </button>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const examples = {
+    sales: `month,revenue,expenses,profit\nJan,12000,8000,4000\nFeb,15000,9000,6000\nMar,18000,10000,8000\nApr,21000,11000,10000\nMay,19000,10500,8500\nJun,25000,12000,13000`,
+    students: `student,math,science,english,history\nAlice,92,88,95,85\nBob,78,82,70,90\nCarol,95,91,88,79\nDave,65,72,80,75\nEve,88,94,85,92`,
+    traffic: `date,pageviews,sessions,bounce_rate,conversions\n2024-01-01,4500,3200,42,128\n2024-01-02,5200,3800,38,165\n2024-01-03,4800,3500,40,142\n2024-01-04,6100,4200,35,210\n2024-01-05,7300,5100,31,285`,
+  };
+
+  document.querySelectorAll('.example-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      document.getElementById('csv-data').value = examples[pill.dataset.example];
+    });
+  });
+
+  document.getElementById('clear-btn').addEventListener('click', () => {
+    document.getElementById('csv-data').value = '';
+  });
+</script>
+{% endblock %}

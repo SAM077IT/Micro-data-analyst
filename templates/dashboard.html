@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — Micro Data Analyst{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-start flex-wrap gap-3">
+  <div>
+    <h1><i class="bi bi-grid-1x2 me-2" style="color:var(--accent)"></i>Dashboard</h1>
+    <p>Welcome back, <strong>{{ current_user.username }}</strong>. Manage and explore your datasets.</p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if current_user.is_admin %}
+    <a href="{{ url_for('admin_panel') }}" class="btn btn-sm px-3" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);color:#f87171">
+      <i class="bi bi-shield-lock me-1"></i>Admin Panel
+    </a>
+    {% endif %}
+    <a href="{{ url_for('upload') }}" class="btn btn-accent btn-sm px-3">
+      <i class="bi bi-upload me-1"></i>Upload File
+    </a>
+    <a href="{{ url_for('manual_entry') }}" class="btn btn-outline-accent btn-sm px-3">
+      <i class="bi bi-pencil-square me-1"></i>Manual Entry
+    </a>
+  </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-box">
+      <div class="stat-val">{{ pagination.total }}</div>
+      <div class="stat-label">Total Datasets</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-box">
+      <div class="stat-val">{{ datasets|selectattr('source_type','eq','upload')|list|length }}</div>
+      <div class="stat-label">Uploaded</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-box">
+      <div class="stat-val">{{ datasets|selectattr('source_type','eq','manual')|list|length }}</div>
+      <div class="stat-label">Manual</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-box">
+      <div class="stat-val">{{ datasets|sum(attribute='row_count') if datasets else 0 }}</div>
+      <div class="stat-label">Rows (this page)</div>
+    </div>
+  </div>
+</div>
+
+<!-- Datasets Table -->
+{% if datasets %}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-table me-2"></i>Your Datasets</span>
+    <span class="text-muted" style="font-size:0.78rem;font-weight:400">
+      Page {{ pagination.page }} of {{ pagination.pages }} &mdash; {{ pagination.total }} total
+    </span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Source</th>
+            <th>Rows</th>
+            <th>Columns</th>
+            <th>Saved</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ds in datasets %}
+          <tr>
+            <td>
+              <a href="{{ url_for('view_dataset', dataset_id=ds.id) }}" style="color:#e2e8f0;text-decoration:none;font-weight:500">
+                <i class="bi bi-database me-2" style="color:var(--accent)"></i>{{ ds.name }}
+              </a>
+              {% if ds.description %}
+                <div style="font-size:0.75rem;color:#6b7280;margin-top:2px">{{ ds.description[:60] }}{% if ds.description|length > 60 %}…{% endif %}</div>
+              {% endif %}
+            </td>
+            <td><span class="badge-source badge-{{ ds.source_type }}">{{ 'Upload' if ds.source_type == 'upload' else 'Manual' }}</span></td>
+            <td class="font-mono">{{ ds.row_count }}</td>
+            <td class="font-mono">{{ ds.column_count }}</td>
+            <td style="font-size:0.8rem;color:#6b7280">{{ ds.created_at.strftime('%b %d, %Y') }}</td>
+            <td>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('view_dataset', dataset_id=ds.id) }}" class="btn btn-sm btn-outline-accent py-0 px-2" title="View & Visualize"><i class="bi bi-bar-chart"></i></a>
+                <a href="{{ url_for('download_dataset', dataset_id=ds.id, fmt='csv') }}" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Download CSV"><i class="bi bi-download"></i></a>
+                <form method="POST" action="{{ url_for('delete_dataset', dataset_id=ds.id) }}" onsubmit="return confirm('Delete \'{{ ds.name }}\'?')">
+                  <button class="btn btn-sm btn-outline-danger py-0 px-2" title="Delete"><i class="bi bi-trash"></i></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  {% if pagination.pages > 1 %}
+  <div class="card-footer d-flex justify-content-center" style="background:rgba(255,255,255,0.02);border-top:1px solid var(--border)">
+    <nav>
+      <ul class="pagination pagination-sm mb-0" style="gap:4px">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('dashboard', page=pagination.prev_num) }}"
+             style="background:#111827;border-color:var(--border);color:#9ca3af">
+            <i class="bi bi-chevron-left"></i>
+          </a>
+        </li>
+        {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+          {% if p %}
+            <li class="page-item {% if p == pagination.page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('dashboard', page=p) }}"
+                 style="background: {% if p == pagination.page %}var(--accent){% else %}#111827{% endif %};
+                        border-color:var(--border);
+                        color: {% if p == pagination.page %}#0b0f1a{% else %}#9ca3af{% endif %}">
+                {{ p }}
+              </a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link" style="background:#111827;border-color:var(--border);color:#4b5563">…</span></li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('dashboard', page=pagination.next_num) }}"
+             style="background:#111827;border-color:var(--border);color:#9ca3af">
+            <i class="bi bi-chevron-right"></i>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+
+{% else %}
+<div class="text-center py-5">
+  <i class="bi bi-inbox" style="font-size:3rem;color:#374151;display:block;margin-bottom:1rem"></i>
+  <h5 style="font-weight:600;margin-bottom:0.5rem">No datasets yet</h5>
+  <p style="color:#6b7280;font-size:0.88rem;margin-bottom:1.5rem">Upload a CSV/Excel file or enter data manually to get started.</p>
+  <div class="d-flex gap-3 justify-content-center">
+    <a href="{{ url_for('upload') }}" class="btn btn-accent px-4">Upload File</a>
+    <a href="{{ url_for('manual_entry') }}" class="btn btn-outline-accent px-4">Enter Manually</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
